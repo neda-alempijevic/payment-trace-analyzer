@@ -17,6 +17,8 @@ import java.util.Objects;
 /**
  * The same component logs {@code 0200} for the same key more than once
  * in one direction. A normal receive-then-send hop is not a retransmission.
+ * An identical extra copy of one line (same file and the same fields) is a
+ * duplicated write, not a second transmission.
  */
 public final class RetransmissionDetector implements Detector {
 
@@ -27,8 +29,8 @@ public final class RetransmissionDetector implements Detector {
 
         List<Finding> findings = new ArrayList<>();
         for (Component component : Component.values()) {
-            List<LogEvent> sends = trace.all(component, Direction.SEND, Mti.FINANCIAL_REQUEST);
-            List<LogEvent> recvs = trace.all(component, Direction.RECV, Mti.FINANCIAL_REQUEST);
+            List<LogEvent> sends = distinct(trace.all(component, Direction.SEND, Mti.FINANCIAL_REQUEST));
+            List<LogEvent> recvs = distinct(trace.all(component, Direction.RECV, Mti.FINANCIAL_REQUEST));
             List<LogEvent> repeated = sends.size() > 1 ? sends : recvs.size() > 1 ? recvs : List.of();
             if (repeated.size() < 2) {
                 continue;
@@ -41,5 +43,39 @@ public final class RetransmissionDetector implements Detector {
                     repeated));
         }
         return List.copyOf(findings);
+    }
+
+    /** Drops later copies that match an earlier line in the same file, apart from the line number. */
+    private static List<LogEvent> distinct(List<LogEvent> events) {
+        List<LogEvent> kept = new ArrayList<>();
+        for (LogEvent event : events) {
+            boolean copy = false;
+            for (LogEvent earlier : kept) {
+                if (sameLoggedLine(earlier, event)) {
+                    copy = true;
+                    break;
+                }
+            }
+            if (!copy) {
+                kept.add(event);
+            }
+        }
+        return kept;
+    }
+
+    private static boolean sameLoggedLine(LogEvent left, LogEvent right) {
+        return left.sourceFile().equals(right.sourceFile())
+                && left.timestamp().equals(right.timestamp())
+                && left.component() == right.component()
+                && left.direction() == right.direction()
+                && left.eventType().equals(right.eventType())
+                && left.mti() == right.mti()
+                && left.key().equals(right.key())
+                && Objects.equals(left.rrn(), right.rrn())
+                && Objects.equals(left.responseCode(), right.responseCode())
+                && Objects.equals(left.amountMinor(), right.amountMinor())
+                && Objects.equals(left.maskedPan(), right.maskedPan())
+                && left.peer() == right.peer()
+                && Objects.equals(left.waitedMs(), right.waitedMs());
     }
 }

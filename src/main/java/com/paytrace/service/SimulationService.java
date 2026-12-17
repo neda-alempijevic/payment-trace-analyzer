@@ -2,6 +2,8 @@ package com.paytrace.service;
 
 import com.paytrace.api.dto.SimulationResponse;
 import com.paytrace.domain.Component;
+import com.paytrace.simulate.LogNoiser;
+import com.paytrace.simulate.NoiseOptions;
 import com.paytrace.simulate.Scenario;
 import com.paytrace.simulate.ScenarioGenerator;
 import com.paytrace.simulate.SimulatedLogWriter;
@@ -35,8 +37,18 @@ public class SimulationService {
      * @param scenarioNames absent or empty means every scenario
      */
     public SimulationResponse generate(long seed, List<String> scenarioNames) {
+        return generate(seed, scenarioNames, false);
+    }
+
+    /**
+     * @param noise when true, {@link NoiseOptions#realistic()} is applied with the same seed
+     */
+    public SimulationResponse generate(long seed, List<String> scenarioNames, boolean noise) {
         Set<Scenario> scenarios = scenarios(scenarioNames);
         SimulationResult result = generator.generate(scenarios, seed);
+        if (noise) {
+            result = new LogNoiser().apply(result, NoiseOptions.realistic(), seed);
+        }
         UUID id = UUID.randomUUID();
         try {
             Path directory = Files.createTempDirectory("paytrace-");

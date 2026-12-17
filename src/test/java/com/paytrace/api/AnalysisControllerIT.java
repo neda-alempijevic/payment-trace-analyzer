@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import static org.hamcrest.Matchers.greaterThan;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -111,6 +112,16 @@ class AnalysisControllerIT {
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    void demoWithNoiseKeepsTheSeedAndRejectsGarbage() throws Exception {
+        mockMvc.perform(post("/api/demo").param("seed", "42").param("noise", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("SIMULATION"))
+                .andExpect(jsonPath("$.seed").value(42))
+                .andExpect(jsonPath("$.linesRejected").value(greaterThan(0)))
+                .andExpect(jsonPath("$.totalTransactions").value(greaterThan(0)));
     }
 
     @Test

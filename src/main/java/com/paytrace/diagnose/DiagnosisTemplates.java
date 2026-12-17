@@ -1,6 +1,7 @@
 package com.paytrace.diagnose;
 
 import com.paytrace.domain.Component;
+import com.paytrace.domain.CorrelationKey;
 import com.paytrace.domain.Direction;
 import com.paytrace.domain.FindingCode;
 import com.paytrace.domain.LogEvent;
@@ -42,8 +43,22 @@ public final class DiagnosisTemplates {
             case SUSPECTED_DUPLICATE -> duplicate(evidence);
             case RETRANSMISSION -> retransmission(component, evidence);
             case SLOW_COMPONENT -> slow(evidence);
+            case INSUFFICIENT_EVIDENCE -> text(
+                    "Transaction %s cannot be judged from the lines that remain.", key(evidence));
             case NONE -> throw new IllegalArgumentException("NONE has no finding");
         };
+    }
+
+    /**
+     * @param missing what the logs do not show, without a leading "missing"
+     */
+    public static String cannotJudge(CorrelationKey key, String missing) {
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(missing, "missing");
+        if (missing.isBlank()) {
+            throw new IllegalArgumentException("missing must not be blank");
+        }
+        return text("Transaction %s cannot be judged: missing %s.", key, missing);
     }
 
     public static String approved(TransactionTrace trace) {

@@ -60,6 +60,19 @@ public final class TimeoutDetector implements Detector {
         if (evidence.isEmpty() && atmRecv != null) {
             evidence.add(atmRecv);
         }
+        // The late-response sentence is measured from the ATM's 0200. Without
+        // that line there is nothing to compare, and a timeout sentence needs
+        // either waitedMs or the request. Incomplete logs must not throw.
+        if (code == FindingCode.LATE_RESPONSE_REVERSED && atmSend == null) {
+            return List.of();
+        }
+        if (code == FindingCode.TIMEOUT && atmSend == null
+                && (timeout == null || timeout.waitedMs() == null)) {
+            return List.of();
+        }
+        if (evidence.isEmpty()) {
+            return List.of();
+        }
         return List.of(new Finding(
                 code,
                 Severity.ERROR,

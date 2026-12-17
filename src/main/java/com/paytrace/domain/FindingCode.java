@@ -12,5 +12,7 @@ public enum FindingCode {
     PROCESSED_AFTER_REVERSAL,
     RETRANSMISSION,
     SLOW_COMPONENT,
-    SUSPECTED_DUPLICATE
+    SUSPECTED_DUPLICATE,
+    /** The trace does not contain enough evidence to choose a root cause. */
+    INSUFFICIENT_EVIDENCE
 }

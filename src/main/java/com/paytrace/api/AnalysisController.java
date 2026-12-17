@@ -90,8 +90,9 @@ public class AnalysisController {
     }
 
     @PostMapping("/demo")
-    public AnalysisRunResponse demo(@RequestParam("seed") long seed) {
-        SimulationResponse simulation = simulations.generate(seed, List.of());
+    public AnalysisRunResponse demo(@RequestParam("seed") long seed,
+                                    @RequestParam(name = "noise", defaultValue = "false") boolean noise) {
+        SimulationResponse simulation = simulations.generate(seed, List.of(), noise);
         AnalysisCreatedResponse created = analyses.analyzeSimulation(simulation.simulationId());
         return analyses.getRun(created.runId(), null, null);
     }
