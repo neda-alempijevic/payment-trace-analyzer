@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payment trace analyzer</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <p class="banner">All data is SIMULATED.</p>
+  <main>
+    <h1>Payment trace analyzer</h1>
+    <p class="lede">Run a simulated seed and open one transaction. The REST API stays the interface.</p>
+
+    <form id="demo-form" class="controls">
+      <label class="field" for="seed">Seed
+        <input id="seed" name="seed" type="number" value="42" step="1">
+      </label>
+      <label class="check" for="noise">
+        <input id="noise" name="noise" type="checkbox">
+        noise
+      </label>
+      <button id="run" type="submit">Run demo</button>
+    </form>
+
+    <div id="error" class="error" role="alert" hidden></div>
+    <p id="summary" class="summary" hidden></p>
+    <div id="filters" class="filters" role="group" aria-label="Filter by outcome" hidden></div>
+
+    <div id="table-wrap" class="table-wrap" hidden>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Key</th>
+            <th scope="col">Outcome</th>
+            <th scope="col">Root cause</th>
+            <th scope="col">Severity</th>
+            <th scope="col">Diagnosis</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p id="empty" class="empty" hidden>No transactions for this outcome.</p>
+    </div>
+
+    <section id="detail" class="detail" aria-live="polite" hidden></section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
