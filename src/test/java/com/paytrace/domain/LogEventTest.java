@@ -40,6 +40,8 @@ class LogEventTest {
                 null,
                 10_000L,
                 maskedPan,
+                null,
+                null,
                 "atm-gateway.log",
                 42
         );
