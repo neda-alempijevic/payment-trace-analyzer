@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: payment-trace-analyzer
+  datasource:
+    url: jdbc:h2:mem:paymenttrace
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create
+
+analyzer:
+  atm-timeout-ms: 3000
+  slow-hop-ms: 1500
+  duplicate-window-s: 60
+  reversal-ack-timeout-ms: 10000
