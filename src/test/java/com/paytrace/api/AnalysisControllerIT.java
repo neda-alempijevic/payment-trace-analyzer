@@ -43,6 +43,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AnalysisControllerIT {
 
     private static final Pattern FULL_PAN = Pattern.compile("(?<!\\d)(?:\\d[ -]?){13,19}(?!\\d)");
+    /** Stan plus transmission time is 6 digits, a dash, and 10 digits, which the PAN scan also matches. */
+    private static final Pattern CORRELATION_KEY = Pattern.compile("ATM\\d{5}-\\d{6}-\\d{10}");
 
     @Autowired
     private MockMvc mockMvc;
@@ -62,7 +64,7 @@ class AnalysisControllerIT {
                 .andExpect(jsonPath("$.transactions.length()").value(9))
                 .andReturn();
         String demoBody = demo.getResponse().getContentAsString();
-        assertFalse(FULL_PAN.matcher(demoBody).find(), demoBody);
+        assertNoFullPan(demoBody);
         JsonNode demoJson = objectMapper.readTree(demoBody);
         assertRootCauses(demoJson);
 
@@ -86,7 +88,7 @@ class AnalysisControllerIT {
                 .andExpect(jsonPath("$.findings[0].evidence[0].lineNumber").isNumber())
                 .andExpect(jsonPath("$.findings[0].evidence[0].fields.comp").isNotEmpty())
                 .andReturn();
-        assertFalse(FULL_PAN.matcher(detail.getResponse().getContentAsString()).find());
+        assertNoFullPan(detail.getResponse().getContentAsString());
 
         mockMvc.perform(get("/api/analyses/{id}", runId).param("outcome", "FAILED"))
                 .andExpect(status().isOk())
@@ -146,7 +148,7 @@ class AnalysisControllerIT {
         assertEquals("UPLOAD", body.get("source").asText());
         assertTrue(body.get("seed").isNull());
         assertRootCauses(body);
-        assertFalse(FULL_PAN.matcher(loaded.getResponse().getContentAsString()).find());
+        assertNoFullPan(loaded.getResponse().getContentAsString());
     }
 
     @Test
@@ -223,6 +225,11 @@ class AnalysisControllerIT {
         expected.put(duplicates.get(0), FindingCode.NONE.name());
         expected.put(duplicates.get(1), FindingCode.SUSPECTED_DUPLICATE.name());
         return expected;
+    }
+
+    private static void assertNoFullPan(String body) {
+        String scanned = CORRELATION_KEY.matcher(body).replaceAll("KEY");
+        assertFalse(FULL_PAN.matcher(scanned).find(), body);
     }
 
     private static String firstKey(JsonNode body, String outcome) {

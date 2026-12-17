@@ -3,6 +3,8 @@ package com.paytrace.api;
 import com.paytrace.service.InvalidRequestException;
 import com.paytrace.service.UnknownResourceException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -17,6 +19,11 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 import java.net.URI;
 import java.util.UUID;
 
+/**
+ * Ahead of Spring Boot's problem-details advice, which otherwise answers
+ * the same exceptions with its own title and detail.
+ */
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice(basePackages = "com.paytrace.api")
 public class ApiExceptionHandler {
 
