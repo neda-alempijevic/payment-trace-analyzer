@@ -22,3 +22,6 @@ out/
 
 # macOS
 .DS_Store
+
+# File-profile H2 database
+data/

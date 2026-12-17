@@ -38,8 +38,7 @@ public final class DiagnosisEngine {
     }
 
     public DiagnosisEngine(DetectorThresholds thresholds) {
-        this.thresholds = Objects.requireNonNull(thresholds, "thresholds");
-        this.detectors = List.of(
+        this(thresholds, List.of(
                 new ReversalRaceDetector(),
                 new ReversalDetector(),
                 new MissingHopDetector(),
@@ -47,7 +46,23 @@ public final class DiagnosisEngine {
                 new ResponseCodeDetector(),
                 new DuplicateSuspectDetector(),
                 new RetransmissionDetector(),
-                new SlowHopDetector());
+                new SlowHopDetector()));
+    }
+
+    /**
+     * @param detectors rules in the order findings are collected.
+     *                  Equal ranks keep the earlier finding.
+     */
+    public DiagnosisEngine(DetectorThresholds thresholds, List<Detector> detectors) {
+        this.thresholds = Objects.requireNonNull(thresholds, "thresholds");
+        Objects.requireNonNull(detectors, "detectors");
+        if (detectors.isEmpty()) {
+            throw new IllegalArgumentException("detectors must not be empty");
+        }
+        for (Detector detector : detectors) {
+            Objects.requireNonNull(detector, "detectors");
+        }
+        this.detectors = List.copyOf(detectors);
     }
 
     public List<TransactionDiagnosis> diagnose(List<TransactionTrace> traces) {
@@ -79,7 +94,8 @@ public final class DiagnosisEngine {
                     FindingCode.NONE,
                     DiagnosisTemplates.approved(trace),
                     List.of(),
-                    trace.events());
+                    trace.events(),
+                    null);
         }
         List<Finding> supporting = new ArrayList<>();
         for (Finding finding : findings) {
@@ -93,7 +109,8 @@ public final class DiagnosisEngine {
                 root.code(),
                 root.message(),
                 supporting,
-                trace.events());
+                trace.events(),
+                root);
     }
 
     private static Outcome outcome(FindingCode root) {

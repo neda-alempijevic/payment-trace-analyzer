@@ -9,9 +9,19 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create
+    open-in-view: false
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
 
 analyzer:
-  atm-timeout-ms: 3000
-  slow-hop-ms: 1500
-  duplicate-window-s: 60
-  reversal-ack-timeout-ms: 10000
+  atm-timeout: 3000ms
+  slow-hop: 1500ms
+  duplicate-window: 60s
+  reversal-confirm: 10000ms
