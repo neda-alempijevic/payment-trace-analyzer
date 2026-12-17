@@ -4,7 +4,6 @@ public enum Outcome {
     APPROVED,
     DECLINED,
     FAILED,
-    REVERSED,
     INCONSISTENT,
     /**
      * The logs are too incomplete to decide. This is not a failure:

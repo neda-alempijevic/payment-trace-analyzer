@@ -1,7 +1,7 @@
 // Demo page. Server values are inserted with textContent only.
 
 const DASH = "\u2014";
-const OUTCOMES = ["APPROVED", "DECLINED", "FAILED", "REVERSED", "INCONSISTENT", "UNKNOWN"];
+const OUTCOMES = ["APPROVED", "DECLINED", "FAILED", "INCONSISTENT", "UNKNOWN"];
 
 const form = document.getElementById("demo-form");
 const seedInput = document.getElementById("seed");
@@ -508,8 +508,6 @@ function outcomeClass(outcome) {
       return "outcome-inconsistent";
     case "UNKNOWN":
       return "outcome-unknown";
-    case "REVERSED":
-      return "outcome-reversed";
     default:
       return "outcome-other";
   }

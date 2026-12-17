@@ -2,7 +2,7 @@
 
 # payment-trace-analyzer
 
-Rebuilds one card transaction from four component logs and names what went wrong first, citing the log lines.
+Rebuilds one ATM transaction from four simulated component logs and names what went wrong first, citing the log lines.
 
 > All logs in this repository are SIMULATED. This project is not affiliated with, and does not model, any real vendor's system.
 
@@ -49,6 +49,14 @@ curl -s -X POST "http://localhost:8080/api/demo?seed=42&noise=true"
 ```
 
 `noise=true` applies the realistic noise profile with the same seed. Seed 42 with noise returns 9 transactions, 135 lines parsed, and 2 rejected.
+
+## Demo UI
+
+Open http://localhost:8080/. Run a seed to list each transaction, then open a row for the timeline and the log lines the diagnosis cites.
+
+![Transaction table for a simulated seed](docs/demo-table.png)
+
+![Timeline for one simulated transaction](docs/demo-timeline.png)
 
 ## How it works
 
@@ -144,7 +152,7 @@ Noise testing found a bug: a dropped forward line made a reversal look unconfirm
 
 Errors are [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807) `ProblemDetail` (`Content-Type: application/problem+json`).
 
-Five endpoints. Replace the ids from the previous response. `GET /api/analyses/{id}` accepts `outcome` (`APPROVED`, `DECLINED`, `FAILED`, `REVERSED`, `INCONSISTENT`, `UNKNOWN`) and `severity` (`INFO`, `WARNING`, `ERROR`, `CRITICAL`). Current rules do not emit `REVERSED`. Those filters shorten the list; `totalTransactions` stays the count for the whole run.
+Five endpoints. Replace the ids from the previous response. `GET /api/analyses/{id}` accepts `outcome` (`APPROVED`, `DECLINED`, `FAILED`, `INCONSISTENT`, `UNKNOWN`) and `severity` (`INFO`, `WARNING`, `ERROR`, `CRITICAL`). Those filters shorten the list; `totalTransactions` stays the count for the whole run.
 
 ```bash
 curl -s -X POST "http://localhost:8080/api/demo?seed=42"
@@ -224,7 +232,7 @@ Windows:
 .\mvnw.cmd -B verify
 ```
 
-That is the CI command. The last local run reported **141** tests, 0 failures.
+That is the CI command. Unit tests run with Surefire (`*Test`) and integration tests with Failsafe (`*IT`). The last local run reported **146** tests, 0 failures (142 Surefire, 4 Failsafe). Wiring Failsafe exposed two real bugs: error handler ordering, and a PAN scan false positive on correlation keys.
 
 `ScenarioGoldenTest` checks all eight scenarios for seed 42 and for seeds 1 through 20, including the fixed diagnosis sentences (3,600 ms late approval, 185 ms retransmit, 2,200 ms on the issuer). The earlier duplicate trace is `NONE`; the later one is `SUSPECTED_DUPLICATE`.
 
@@ -238,7 +246,7 @@ That is the CI command. The last local run reported **141** tests, 0 failures.
 - Simplified response codes. Meanings vary by network.
 - Batch only, no streaming.
 - Clock offsets are fixed configuration, not estimated from the logs.
-- Next: rules in config, `0420` advice in the generator plus repeats (`0401`/`0421`), Flyway, ingest from a log platform, and a minimal HTML timeline.
+- Next: rules in config, `0420` advice in the generator plus repeats (`0401`/`0421`), Flyway, and ingest from a log platform.
 
 ## License
 
