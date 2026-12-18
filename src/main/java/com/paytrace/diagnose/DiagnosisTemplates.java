@@ -10,8 +10,11 @@ import com.paytrace.domain.ResponseCode;
 import com.paytrace.domain.TransactionTrace;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Predicate;
 
@@ -41,7 +44,7 @@ public final class DiagnosisTemplates {
             case TECHNICAL_DECLINE -> responseCode(evidence, false);
             case BUSINESS_DECLINE -> responseCode(evidence, true);
             case SUSPECTED_DUPLICATE -> duplicate(evidence);
-            case RETRANSMISSION -> retransmission(component, evidence);
+            case RETRANSMISSION -> retransmission(evidence);
             case SLOW_COMPONENT -> slow(evidence);
             case INSUFFICIENT_EVIDENCE -> text(
                     "Transaction %s cannot be judged from the lines that remain.", key(evidence));
@@ -59,6 +62,25 @@ public final class DiagnosisTemplates {
             throw new IllegalArgumentException("missing must not be blank");
         }
         return text("Transaction %s cannot be judged: missing %s.", key, missing);
+    }
+
+    /**
+     * Supporting sentence for a finding that sits under
+     * {@link FindingCode#PROCESSED_AFTER_REVERSAL}. That root cause leaves
+     * the money state open, so the supporting line only states its own fact.
+     */
+    public static String supportingFact(FindingCode code, List<LogEvent> evidence) {
+        Objects.requireNonNull(code, "code");
+        Objects.requireNonNull(evidence, "evidence");
+        if (evidence.isEmpty()) {
+            throw new IllegalArgumentException("evidence must not be empty");
+        }
+        return switch (code) {
+            case LATE_RESPONSE_REVERSED -> lateResponseFact(evidence);
+            case TIMEOUT -> timeoutFact(evidence);
+            case SLOW_COMPONENT -> slowFact(evidence);
+            default -> explain(code, evidence.get(0).component(), evidence);
+        };
     }
 
     public static String approved(TransactionTrace trace) {
@@ -130,7 +152,36 @@ public final class DiagnosisTemplates {
                 key(evidence), waitedMs(evidence));
     }
 
+    private static String timeoutFact(List<LogEvent> evidence) {
+        return text("Transaction %s: the ATM timed out after %,d ms and no 0210 arrived.",
+                key(evidence), waitedMs(evidence));
+    }
+
     private static String lateResponse(List<LogEvent> evidence) {
+        LateResponse late = lateResponseTimes(evidence);
+        if (late.confirmed()) {
+            return text("Transaction %s failed: the issuer approved after %,d ms, but the ATM timed out at "
+                            + "%,d ms and sent a reversal (0400), which was confirmed (0410). The customer "
+                            + "was not debited; no cash was dispensed.",
+                    key(evidence), late.approvedAfterMs(), late.waitedMs());
+        }
+        return text("Transaction %s failed: a 0210 arrived after %,d ms, after the ATM had stopped waiting. "
+                        + "No cash was dispensed.",
+                key(evidence), late.approvedAfterMs());
+    }
+
+    private static String lateResponseFact(List<LogEvent> evidence) {
+        LateResponse late = lateResponseTimes(evidence);
+        if (late.confirmed()) {
+            return text("Transaction %s: the issuer approved after %,d ms, but the ATM timed out at "
+                            + "%,d ms and sent a reversal (0400), which was confirmed (0410).",
+                    key(evidence), late.approvedAfterMs(), late.waitedMs());
+        }
+        return text("Transaction %s: a 0210 arrived after %,d ms, after the ATM had stopped waiting.",
+                key(evidence), late.approvedAfterMs());
+    }
+
+    private static LateResponse lateResponseTimes(List<LogEvent> evidence) {
         LogEvent start = require(evidence, event -> event.component() == Component.ATM_GATEWAY
                 && event.direction() == Direction.SEND
                 && event.mti() == Mti.FINANCIAL_REQUEST, "ATM 0200");
@@ -138,15 +189,7 @@ public final class DiagnosisTemplates {
         long approvedAfter = Duration.between(start.timestamp(), approval.timestamp()).toMillis();
         boolean confirmed = find(evidence, event -> event.mti() == Mti.REVERSAL_RESPONSE) != null
                 && find(evidence, event -> event.mti() == Mti.REVERSAL_REQUEST) != null;
-        if (confirmed) {
-            return text("Transaction %s failed: the issuer approved after %,d ms, but the ATM timed out at "
-                            + "%,d ms and sent a reversal (0400), which was confirmed (0410). The customer "
-                            + "was not debited; no cash was dispensed.",
-                    key(evidence), approvedAfter, waitedMs(evidence));
-        }
-        return text("Transaction %s failed: a 0210 arrived after %,d ms, after the ATM had stopped waiting. "
-                        + "No cash was dispensed.",
-                key(evidence), approvedAfter);
+        return new LateResponse(approvedAfter, waitedMs(evidence), confirmed);
     }
 
     private static String responseCode(List<LogEvent> evidence, boolean business) {
@@ -173,13 +216,64 @@ public final class DiagnosisTemplates {
                 seconds);
     }
 
-    private static String retransmission(Component component, List<LogEvent> evidence) {
-        Component where = component != null ? component : evidence.get(0).component();
-        return text("Transaction %s was retransmitted: %s logged the 0200 %d times for the same STAN.",
-                key(evidence), article(where), evidence.size());
+    private static String retransmission(List<LogEvent> evidence) {
+        Map<Component, Integer> counts = new LinkedHashMap<>();
+        for (Component component : Component.values()) {
+            counts.put(component, 0);
+        }
+        for (LogEvent event : evidence) {
+            counts.merge(event.component(), 1, Integer::sum);
+        }
+        List<Component> repeated = new ArrayList<>();
+        for (Map.Entry<Component, Integer> entry : counts.entrySet()) {
+            if (entry.getValue() > 0) {
+                repeated.add(entry.getKey());
+            }
+        }
+        if (repeated.size() == 1) {
+            Component where = repeated.get(0);
+            return text("Transaction %s was retransmitted: %s logged the 0200 %d times for the same STAN.",
+                    key(evidence), article(where), counts.get(where));
+        }
+        int first = counts.get(repeated.get(0));
+        boolean sameCount = true;
+        for (Component component : repeated) {
+            if (counts.get(component) != first) {
+                sameCount = false;
+                break;
+            }
+        }
+        if (sameCount) {
+            return text("Transaction %s was retransmitted: %s each logged the 0200 %d times for the same STAN.",
+                    key(evidence), list(repeated), first);
+        }
+        List<String> parts = new ArrayList<>();
+        for (int i = 0; i < repeated.size(); i++) {
+            Component component = repeated.get(i);
+            int count = counts.get(component);
+            if (i == 0) {
+                parts.add(article(component) + " logged the 0200 " + count + " times");
+            } else {
+                parts.add(article(component) + " " + count + " times");
+            }
+        }
+        return text("Transaction %s was retransmitted: %s for the same STAN.",
+                key(evidence), join(parts));
     }
 
     private static String slow(List<LogEvent> evidence) {
+        SlowHop hop = slowHop(evidence);
+        return text("Transaction %s was approved, but %s took %,d ms of the %,d ms total (%d%%).",
+                key(evidence), article(hop.component()), hop.processingMs(), hop.totalMs(), hop.percent());
+    }
+
+    private static String slowFact(List<LogEvent> evidence) {
+        SlowHop hop = slowHop(evidence);
+        return text("Transaction %s: %s took %,d ms of the %,d ms total (%d%%).",
+                key(evidence), article(hop.component()), hop.processingMs(), hop.totalMs(), hop.percent());
+    }
+
+    private static SlowHop slowHop(List<LogEvent> evidence) {
         if (evidence.size() < 4) {
             throw new IllegalArgumentException("slow-hop evidence needs the hop and the trace span");
         }
@@ -191,8 +285,7 @@ public final class DiagnosisTemplates {
             total = processing;
         }
         long percent = total == 0 ? 0 : (processing * 100) / total;
-        return text("Transaction %s was approved, but %s took %,d ms of the %,d ms total (%d%%).",
-                key(evidence), article(recv.component()), processing, total, percent);
+        return new SlowHop(recv.component(), processing, total, percent);
     }
 
     private static long waitedMs(List<LogEvent> evidence) {
@@ -221,6 +314,24 @@ public final class DiagnosisTemplates {
         };
     }
 
+    private static String list(List<Component> components) {
+        List<String> names = new ArrayList<>();
+        for (Component component : components) {
+            names.add(article(component));
+        }
+        return join(names);
+    }
+
+    private static String join(List<String> parts) {
+        if (parts.size() == 1) {
+            return parts.get(0);
+        }
+        if (parts.size() == 2) {
+            return parts.get(0) + " and " + parts.get(1);
+        }
+        return String.join(", ", parts.subList(0, parts.size() - 1)) + " and " + parts.get(parts.size() - 1);
+    }
+
     private static LogEvent require(List<LogEvent> evidence, Predicate<LogEvent> test, String name) {
         LogEvent found = find(evidence, test);
         if (found == null) {
@@ -240,5 +351,11 @@ public final class DiagnosisTemplates {
 
     private static String text(String template, Object... args) {
         return String.format(Locale.US, template, args);
+    }
+
+    private record LateResponse(long approvedAfterMs, long waitedMs, boolean confirmed) {
+    }
+
+    private record SlowHop(Component component, long processingMs, long totalMs, long percent) {
     }
 }

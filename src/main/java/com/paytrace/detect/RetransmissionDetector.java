@@ -18,7 +18,8 @@ import java.util.Objects;
  * The same component logs {@code 0200} for the same key more than once
  * in one direction. A normal receive-then-send hop is not a retransmission.
  * An identical extra copy of one line (same file and the same fields) is a
- * duplicated write, not a second transmission.
+ * duplicated write, not a second transmission. One finding covers every
+ * component on the transaction that repeated the request.
  */
 public final class RetransmissionDetector implements Detector {
 
@@ -27,7 +28,8 @@ public final class RetransmissionDetector implements Detector {
         Objects.requireNonNull(trace, "trace");
         Objects.requireNonNull(context, "context");
 
-        List<Finding> findings = new ArrayList<>();
+        List<Component> components = new ArrayList<>();
+        List<LogEvent> evidence = new ArrayList<>();
         for (Component component : Component.values()) {
             List<LogEvent> sends = distinct(trace.all(component, Direction.SEND, Mti.FINANCIAL_REQUEST));
             List<LogEvent> recvs = distinct(trace.all(component, Direction.RECV, Mti.FINANCIAL_REQUEST));
@@ -35,14 +37,19 @@ public final class RetransmissionDetector implements Detector {
             if (repeated.size() < 2) {
                 continue;
             }
-            findings.add(new Finding(
-                    FindingCode.RETRANSMISSION,
-                    Severity.INFO,
-                    component,
-                    DiagnosisTemplates.explain(FindingCode.RETRANSMISSION, component, repeated),
-                    repeated));
+            components.add(component);
+            evidence.addAll(repeated);
         }
-        return List.copyOf(findings);
+        if (evidence.isEmpty()) {
+            return List.of();
+        }
+        Component labeled = components.size() == 1 ? components.get(0) : null;
+        return List.of(new Finding(
+                FindingCode.RETRANSMISSION,
+                Severity.INFO,
+                labeled,
+                DiagnosisTemplates.explain(FindingCode.RETRANSMISSION, labeled, evidence),
+                evidence));
     }
 
     /** Drops later copies that match an earlier line in the same file, apart from the line number. */

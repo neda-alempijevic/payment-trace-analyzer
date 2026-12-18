@@ -42,6 +42,8 @@ class DiagnosisEngineTest {
                 + "cash dispensed; manual check required.", diagnosis.summary());
         assertEquals(List.of(FindingCode.TIMEOUT),
                 diagnosis.supportingFindings().stream().map(finding -> finding.code()).toList());
+        assertEquals("Transaction " + trace.key() + ": the ATM timed out after 3,000 ms and no 0210 arrived.",
+                diagnosis.supportingFindings().get(0).message());
         assertEquals(trace.events(), diagnosis.timeline());
         assertTrue(diagnosis.summary().contains(trace.key().toString()));
     }

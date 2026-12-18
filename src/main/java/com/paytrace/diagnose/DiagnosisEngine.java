@@ -126,6 +126,9 @@ public final class DiagnosisEngine {
                 supporting.add(finding);
             }
         }
+        if (root.code() == FindingCode.PROCESSED_AFTER_REVERSAL) {
+            supporting = factOnly(supporting);
+        }
         return new TransactionDiagnosis(
                 trace.key(),
                 outcome(root.code()),
@@ -362,6 +365,29 @@ public final class DiagnosisEngine {
             case PAYMENT_HOST -> "the payment host";
             case ISSUER_BANK -> "the issuer";
         };
+    }
+
+    /**
+     * {@link FindingCode#PROCESSED_AFTER_REVERSAL} leaves open whether the
+     * customer was debited. Supporting findings then state only their own
+     * fact, so they do not contradict that open money state.
+     */
+    private static List<Finding> factOnly(List<Finding> supporting) {
+        List<Finding> rewritten = new ArrayList<>();
+        for (Finding finding : supporting) {
+            String message = DiagnosisTemplates.supportingFact(finding.code(), finding.evidence());
+            if (message.equals(finding.message())) {
+                rewritten.add(finding);
+            } else {
+                rewritten.add(new Finding(
+                        finding.code(),
+                        finding.severity(),
+                        finding.component(),
+                        message,
+                        finding.evidence()));
+            }
+        }
+        return rewritten;
     }
 
     private static Outcome outcome(FindingCode root) {

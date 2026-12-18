@@ -74,6 +74,9 @@ class ScenarioGoldenTest {
         TransactionDiagnosis diagnosis = matched.get(0);
         assertRoot(seed, scenario, diagnosis);
         assertSummary(seed, scenario, diagnosis);
+        if (scenario == Scenario.RETRY_AFTER_REVERSAL) {
+            assertRetrySupport(seed, diagnosis);
+        }
         assertEvidence(diagnosis);
     }
 
@@ -157,6 +160,34 @@ class ScenarioGoldenTest {
             case DUPLICATE_TRANSACTION -> {
                 // handled in assertDuplicate
             }
+        }
+    }
+
+    /**
+     * Supporting findings on the inconsistent retry must not claim a final
+     * money state. The retransmission is one finding for every hop that
+     * logged the second {@code 0200}.
+     */
+    private static void assertRetrySupport(long seed, TransactionDiagnosis diagnosis) {
+        String key = diagnosis.key().toString();
+        List<Finding> support = diagnosis.supportingFindings();
+        assertEquals(
+                List.of(FindingCode.LATE_RESPONSE_REVERSED, FindingCode.RETRANSMISSION, FindingCode.SLOW_COMPONENT),
+                support.stream().map(Finding::code).toList(),
+                () -> "seed " + seed);
+        assertEquals("Transaction " + key + ": the issuer approved after 3,345 ms, but the ATM timed out "
+                        + "at 3,000 ms and sent a reversal (0400), which was confirmed (0410).",
+                support.get(0).message(), () -> "seed " + seed);
+        assertEquals("Transaction " + key + " was retransmitted: the switch, the payment host and the issuer "
+                        + "each logged the 0200 2 times for the same STAN.",
+                support.get(1).message(), () -> "seed " + seed);
+        assertEquals(6, support.get(1).evidence().size(), () -> "seed " + seed);
+        assertEquals("Transaction " + key + ": the issuer took 3,275 ms of the 3,415 ms total (95%).",
+                support.get(2).message(), () -> "seed " + seed);
+        for (Finding finding : support) {
+            assertFalse(finding.message().contains("was not debited"), finding.message());
+            assertFalse(finding.message().contains("was approved"), finding.message());
+            assertFalse(finding.message().contains("No cash was dispensed"), finding.message());
         }
     }
 

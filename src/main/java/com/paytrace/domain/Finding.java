@@ -6,6 +6,7 @@ import java.util.Objects;
 /**
  * One rule result.
  * {@code component} is the hop the rule is about, when the rule has one.
+ * It is absent when one finding covers several hops.
  * {@code evidence} is the log lines the result is based on: at least one,
  * each with a source file and a line number.
  */
