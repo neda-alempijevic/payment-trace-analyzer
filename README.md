@@ -66,6 +66,10 @@ The key is terminal id + STAN + transmission date-time (`MMDDhhmmss`), not STAN 
 
 Parsing, correlation, and the rules are plain Java. Spring Boot serves HTTP, binds `analyzer.*`, and stores the run. Before ordering, a configured offset is subtracted per component (`analyzer.clock-offsets`). An offset that is absent is zero. Logged timestamps stay as written.
 
+### Clock skew
+
+Matching uses the correlation key, so events whose component clocks have been shifted still join one trace when that key agrees. The key is terminal id, STAN, and the transmission date-time field `tdt` (`MMDDhhmmss`) that every hop copies from the original request. Noise mode adds one constant shift of at most 200 ms to every log timestamp in a component file and leaves `tdt` unchanged, which is why the key survives that skew. The timeline is ordered by corrected time: the logged timestamp minus `analyzer.clock-offsets` for that component, with a missing offset treated as zero. Equal corrected times follow chain order `ATM_GATEWAY`, `SWITCH`, `PAYMENT_HOST`, `ISSUER_BANK`, then source line number; the logged timestamps on the events stay as written. The diagnosis is `UNKNOWN` with root cause `INSUFFICIENT_EVIDENCE` when the ATM gateway never logged sending the `0200`, or when no trustworthy finding remains and the trace is incomplete: a single component, or a round trip that does not show every hop's `0200`, the issuer `0210`, and the ATM's receipt of that `0210`.
+
 ## Simulated payment chain
 
 `ATM_GATEWAY -> SWITCH -> PAYMENT_HOST -> ISSUER_BANK`. The response travels back the same way.
@@ -245,7 +249,8 @@ That is the CI command. Unit tests run with Surefire (`*Test`) and integration t
 - Text logs only, not binary ISO 8583 (bitmap, field encoding).
 - Simplified response codes. Meanings vary by network.
 - Batch only, no streaming.
-- Clock offsets are fixed configuration, not estimated from the logs.
+- Clock offsets are fixed configuration, not estimated from the logs. Noise mode's per-component shifts are not written into `analyzer.clock-offsets`; analysis uses the configured map, which is empty by default.
+- Corrected times are used only to order the timeline. Detectors, hop latencies, and the trace duration still read the logged timestamps.
 - Next: rules in config, `0420` advice in the generator plus repeats (`0401`/`0421`), Flyway, and ingest from a log platform.
 
 ## License
