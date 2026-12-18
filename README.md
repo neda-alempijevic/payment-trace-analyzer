@@ -232,7 +232,7 @@ Windows:
 .\mvnw.cmd -B verify
 ```
 
-That is the CI command. Unit tests run with Surefire (`*Test`) and integration tests with Failsafe (`*IT`). The last local run reported **147** tests, 0 failures (143 Surefire, 4 Failsafe). Wiring Failsafe exposed two real bugs: error handler ordering, and a PAN scan false positive on correlation keys.
+That is the CI command. Unit tests run with Surefire (`*Test`) and integration tests with Failsafe (`*IT`). The last local run reported **149** tests, 0 failures (145 Surefire, 4 Failsafe). Wiring Failsafe exposed two real bugs: error handler ordering, and a PAN scan false positive on correlation keys. The response scan now ignores UUIDs and correlation keys.
 
 `ScenarioGoldenTest` checks all eight scenarios for seed 42 and for seeds 1 through 20, including the fixed diagnosis sentences (3,600 ms late approval, 185 ms retransmit, 2,200 ms on the issuer). On the inconsistent retry, supporting findings only state the late response, the retransmission, and the slow issuer; they do not claim whether the customer was debited. The earlier duplicate trace is `NONE`; the later one is `SUSPECTED_DUPLICATE`.
 

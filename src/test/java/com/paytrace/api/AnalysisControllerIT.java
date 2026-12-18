@@ -25,7 +25,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 import static org.hamcrest.Matchers.greaterThan;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -41,10 +40,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 class AnalysisControllerIT {
-
-    private static final Pattern FULL_PAN = Pattern.compile("(?<!\\d)(?:\\d[ -]?){13,19}(?!\\d)");
-    /** Stan plus transmission time is 6 digits, a dash, and 10 digits, which the PAN scan also matches. */
-    private static final Pattern CORRELATION_KEY = Pattern.compile("ATM\\d{5}-\\d{6}-\\d{10}");
 
     @Autowired
     private MockMvc mockMvc;
@@ -228,8 +223,7 @@ class AnalysisControllerIT {
     }
 
     private static void assertNoFullPan(String body) {
-        String scanned = CORRELATION_KEY.matcher(body).replaceAll("KEY");
-        assertFalse(FULL_PAN.matcher(scanned).find(), body);
+        assertFalse(ResponsePanScan.containsFullPan(body), body);
     }
 
     private static String firstKey(JsonNode body, String outcome) {
